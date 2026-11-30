@@ -658,7 +658,7 @@ Represents a window displayed on the OS desktop.
 [NOTE]
 ====
 * Using the `popup` keyword at the beginning of the menu specification block will force a contextual menu in the window, instead of a menu bar by default.
-* A program minimizes, maximizes or restores a window by sending it a `minimize`, `maximize` or `restore` event with `send-event` (see <<changing-window-state, Changing a window's state>>).
+* A program minimizes, maximizes or restores a window, or switches it to full screen mode, by sending it a `minimize`, `maximize`, `restore` or `fullscreen` event with `send-event` (see <<changing-window-state, Changing a window's state>>).
 ====
 
 
@@ -810,7 +810,7 @@ view [
 |*dbl-click*| mouse| Left mouse double-click.
 |*over*| mouse| Mouse cursor passing over a face. This event is produced once when the mouse enters the face and once when it exits. If `flags` facet contains *all-over* flag, then all intermediary events are produced too.
 |*move*|	mouse| A window has moved.
-|*resize*| mouse| A window has been resized.
+|*resize*| any| A window has been resized, or its state has changed (see `event/flags`).
 |*moving*| mouse| A window is being moved.
 |*resizing*| mouse| A window is being resized.
 |*wheel*| mouse| The mouse wheel is being moved.
@@ -829,9 +829,6 @@ view [
 |*change*| any| A change occurred in a face accepting user inputs (text input or selection in a list).
 |*menu*| any| A menu entry is picked.
 |*close*| any| A window is closing.
-|*minimize*| any| A window has been minimized.
-|*maximize*| any| A window has been maximized.
-|*restore*| any| A window is back to its normal size, after being minimized or maximized.
 |*time*| timer| The delay set by face's `rate` facet expired.
 |===
 
@@ -839,9 +836,10 @@ view [
 ====
 * touch events are not available for Windows XP.
 * One or more `moving` events always precedes a `move` one.
-* One or more `resizing` events always precedes a `resize` one.
-* `minimize`, `maximize` and `restore` report the state a window has just entered, whether the user or the program changed it. A window that comes back from minimized to its maximized size reports `maximize`.
-* On Wayland (Linux), a window is never told that it was minimized: it gets no `minimize` event, and no `restore` event when it comes back from it.
+* When the user resizes a window, one or more `resizing` events precede the `resize` one.
+* A window also gets a `resize` event when its state changes, even if its size does not. This happens when it is minimized, maximized, switched to full screen mode or brought back to its normal size, whether by the user, the system or the program. The event's `flags` tell the state the window is now in: `minimized`, `maximized` or `fullscreen`, or none of them for its normal state. A window that comes back from minimized to its maximized size reports `maximized`.
+* A minimized window keeps its `size` facet.
+* On Wayland (Linux), a window is never told that it was minimized: it gets no `resize` event when it is minimized, nor when it comes back from it.
 ====
 
 === Event! datatype 
@@ -875,6 +873,12 @@ List of possible flags from `event/flags`:
 * `aux-down`
 * `control`
 * `shift`
+
+A window's `resize` event can also hold one of these flags, telling the state the window is now in (none of them for its normal state):
+
+* `minimized`
+* `maximized`
+* `fullscreen`
 
 [NOTE]
 ====
@@ -1029,24 +1033,32 @@ Disables a previously installed global event handler by removing it from the int
 
 === Changing a window's state anchor:changing-window-state[]
 
-A program minimizes, maximizes or restores a window by sending it the matching event with `send-event`:
+A program minimizes, maximizes or restores a window, or switches it to full screen mode, by sending it the matching event with `send-event`:
 
 ----
 send-event make event! [type: 'minimize face: win]
 send-event make event! [type: 'maximize face: win]
+send-event make event! [type: 'fullscreen face: win]
 send-event make event! [type: 'restore face: win]
 ----
 
 * `minimize` and `maximize` do what the buttons of the window's title bar do. `send-event` returns `false` when the window has no such button: with the `no-min` flag for `minimize`, with the `no-max` flag or without the `resize` flag for `maximize`.
-* `restore` brings the window back to its normal size, whether it was minimized or maximized. It also puts the window in front of the other ones and gives it the keyboard focus. A window in full screen mode stays in that mode.
-* The window's actors then get the same events (`on-minimize`, `on-maximize`, `on-restore`) as when the user makes the change.
-* Without the `/no-wait` refinement, the change is made, and the actors get their event, before `send-event` returns. With it, Windows makes the change once the event loop runs again; on GTK and macOS, `/no-wait` has no effect yet.
-* `set-focus` on a window face sends it a `restore` event, after making the window visible if it was hidden.
+* `fullscreen` makes the window cover its whole screen, without frame or title bar. A fixed size window covers it too, and gets its fixed size back when it leaves that mode. A hidden window enters the mode once it is shown.
+* `restore` brings the window back to its normal size, whether it was minimized, maximized or in full screen mode. It also puts the window in front of the other ones and gives it the keyboard focus.
+* An `offset` or a `size` set while the window is in full screen mode is applied when the window leaves that mode.
+* The window's actors then get a `resize` event, as when the user makes the change. Its `flags` tell the state the window is now in: `minimized`, `maximized` or `fullscreen`, or none of them for its normal state.
+* On Windows, the change is made, and the actors get their event, before `send-event` returns. With the `/no-wait` refinement, Windows makes the change once the event loop runs again.
+* On GTK and macOS, the actors get their event when the system reports the change, which can be after `send-event` returns. On macOS, a switch to or from full screen mode is animated. `/no-wait` has no effect there yet.
+* `set-focus` on a window face sends it a `restore` event, after making the window visible if it was hidden. A window in full screen mode therefore leaves that mode.
 
 [NOTE]
 ====
 * The operating system can refuse to bring a window in front while another application is active. Windows then flashes the window's taskbar button instead.
 * On Wayland (Linux), an application has no way to bring back a window by itself. `restore` shows such a window again when it is not the active one, and the compositor may then place it elsewhere on the screen.
+* On Linux and macOS, the user can also switch a window to or from full screen mode, with the window manager or with the green button of the title bar on macOS. The window's actors then get the same `resize` event.
+* On Windows, the system's Restore command does not take a window out of full screen mode: only a `restore` event or `set-focus` does.
+* On Windows and macOS, a minimized window enters full screen mode once it is brought back. On macOS, a window of a hidden application enters it once the application is shown again.
+* On Linux, a window manager can refuse full screen mode for some kinds of windows: the window then gets no `resize` event with `fullscreen`.
 ====
 
 == System/view object anchor:system-view-object[]
@@ -1099,8 +1111,8 @@ NOTE: Using consoles auto-generated by `red` binary will include the View compon
 |*do-events*| Launch an event loop (optionally just process pending events and return).
 |*draw*| Render a Draw dialect block onto an image.
 |*to-image*| Convert any rendered face to an image.
-|*set-focus*| Sets focus on a specific face. A window face is made visible if hidden, restored to its normal size, brought in front of the other windows and given the keyboard focus.
-|*send-event*| Sends an event (an `event!` value made with `make event!`) to a face, as if the user had produced it. On a window face, `minimize`, `maximize` and `restore` events change the window's state (see <<changing-window-state, Changing a window's state>>).
+|*set-focus*| Sets focus on a specific face. A window face is made visible if hidden, restored to its normal size (out of full screen mode too), brought in front of the other windows and given the keyboard focus.
+|*send-event*| Sends an event (an `event!` value made with `make event!`) to a face, as if the user had produced it. On a window face, `minimize`, `maximize`, `fullscreen` and `restore` events change the window's state (see <<changing-window-state, Changing a window's state>>).
 |*size-text*| Measure the size in pixels of a text in a face (taking the selected font into account).
 |===
 
