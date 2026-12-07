@@ -228,16 +228,31 @@ shadow <offset> <blur> <spread> <inset>
 shadow <offset> <blur> <spread> <color> <inset>
 shadow off
 
-<offset> : offset of the shadow (pair!).
-<blur>   : (optional) the blur radius (integer!).
-<spread> : (optional) the spread radius (integer!).
-<color>  : (optional) starting angle in degrees (tuple! word!).
-<inset>  : (optional) `inset` (word!)
+<offset> : offset of the shadow (pair! point2D!).
+<blur>   : (optional) blur radius, 0 by default (integer!).
+<spread> : (optional) spread distance, 0 by default (integer!).
+<color>  : (optional) color of the shadow, black by default (tuple! word!).
+<inset>  : (optional) `inset` (word!).
 ----
 
 *Description*
 
-Draws one or more shadow effect(s) on all subsequent drawn shapes (applies to all drawing commands). Issuing several `shadow` commands will draw multiple shadows. If the command's argument is the `off` keyword, all shadow effects are turned off on subsequent drawn shapes. The optional `inset` argument will change the shadow from an outer shadow (outset) to an inner shadow.
+Adds a shadow to all subsequent drawing commands: `box`, `line`, `triangle`, `polygon`, `circle`, `ellipse`, `arc`, `curve`, `spline`, `shape`, `text` and `image`.
+
+* The shadow has the shape and transparency of what the command draws (fill, pen, text glyphs, image pixels), painted in `<color>` and moved by `<offset>`.
+* `<spread>` scales the shadow about the center of the drawing's bounding box, so that the box grows by `<spread>` on each side. A negative value shrinks it.
+* `<blur>` blurs the shadow with a Gaussian of standard deviation `<blur>` / 1.88. A negative value is taken as 0, a value above 470 as 470.
+* `<offset>`, `<spread>` and `<blur>` follow the current transformations (`scale`, `rotate`, `skew`, `matrix`).
+* Without `inset`, the shadow is drawn under the drawing. With `inset`, it is drawn above the drawing, inside it, where the drawing moved by `<offset>` and shrunk by `<spread>` does not reach.
+* Each `shadow` command adds a shadow to the ones in effect. They are drawn in order, the first one at the bottom.
+* `shadow off` removes all the shadows in effect.
+* The shadows in effect when a `push` block starts are restored at its end.
+
+[NOTE]
+====
+* Terminal backend: shadows are made of cells, `<offset>` is in cells, `<blur>` and `<spread>` are ignored.
+* GDI+ engine: the Draw block of a `rich-text` face casts no shadows.
+====
 
 === Text 
 
