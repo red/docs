@@ -608,6 +608,31 @@ Sets the new line's ending cap mode for line operations. Following values are ac
 
 image::../images/line-cap.png[Line-cap,align="center"]
 
+=== Line-pattern 
+
+*Syntax*
+
+----
+line-pattern <dash> <gap> ...
+line-pattern
+
+<dash> : length of a dash, in line widths (integer!).
+<gap>  : length of the space after it, in line widths (integer!).
+----
+
+*Description*
+
+Sets the dash pattern for line operations: the lengths of the dashes and of the spaces between them, in turn, starting with a dash. The pattern repeats along the line. Without values, lines are solid again (default).
+
+* The lengths are multiples of the line width: with `line-width 4`, `line-pattern 3 2` draws dashes of 12 pixels separated by 8 pixels. A later `line-width` rescales the pattern.
+* A single value sets both lengths: `line-pattern 3` is `line-pattern 3 3`.
+* An odd number of values is used twice: `line-pattern 3 2 1` is `line-pattern 3 2 1 3 2 1`.
+* A negative length cancels the pattern: `line-pattern -3 2` draws solid lines, as `line-pattern` without values does.
+* The line cap is drawn at both ends of each dash: with `square` or `round` caps, each dash grows by one line width and each space shrinks by as much. With `line-cap round`, `line-pattern 0 3` draws dots one line width wide, their centers three line widths apart. Zero-length dashes are meant for `square` and `round` caps: with `flat` caps, macOS draws them as 1-pixel lines, the other backends not at all.
+* The pattern in effect when a `push` block starts is restored at its end.
+
+NOTE: the Terminal backend and the GDI+ engine ignore `line-pattern`: their lines are always solid.
+
 === Anti-alias 
 
 *Syntax*
@@ -1034,6 +1059,7 @@ When a new Draw session starts, the following default values are used:
 |line width|   `1`
 |line join|   `miter`
 |line cap|   `flat`
+|line pattern|   none (solid lines)
 |===
 
 == Sub blocks 
